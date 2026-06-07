@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MAE Navigator — FAMU-FSU College of Engineering</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --orange:#EE7624;
+  --orange2:#f6a45f;
+  --garnet:#782F40;
+  --garnet2:#9a4357;
+  --bg:#0d0508;
+  --bg2:#150a0e;
+  --panel:rgba(18,7,10,0.88);
+  --line:rgba(120,47,64,0.5);
+  --text:#f4e7ea;
+  --dim:#c7a6ad;
+  --mute:#8a6070;
+}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:15px;overflow-x:hidden;}
+
+/* ── SCANLINES ── */
+.scan{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,0.1) 3px 4px);mix-blend-mode:overlay;}
+
+/* ── STAR BG ── */
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+.wrap{position:relative;z-index:2;max-width:1440px;margin:0 auto;padding:12px 18px 40px;}
+
+/* ── HUD BRACKETS ── */
+.hud{position:relative;}
+.hud::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+  --c:rgba(238,118,36,0.55);--l:20px;--t:1.5px;
+  background-image:
+    linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),
+    linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),
+    linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),
+    linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c));
+  background-repeat:no-repeat;
+  background-position:top left,top left,top right,top right,bottom left,bottom left,bottom right,bottom right;
+  background-size:var(--l) var(--t),var(--t) var(--l),var(--l) var(--t),var(--t) var(--l),
+    var(--l) var(--t),var(--t) var(--l),var(--l) var(--t),var(--t) var(--l);
+}
+
+/* ── HEADER ── */
+header{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  padding:12px 22px;margin-bottom:14px;
+  border:1px solid var(--line);border-radius:12px;
+  background:rgba(15,5,8,0.92);backdrop-filter:blur(10px);
+}
+.hlogo{display:flex;align-items:center;gap:14px;}
+.hlogo svg{width:44px;height:44px;flex:none;}
+.hlogo .ht{font-family:'Orbitron',monospace;font-weight:900;font-size:17px;color:#fff;letter-spacing:1px;line-height:1.1;}
+.hlogo .hs{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--orange);margin-top:2px;}
+.hstatus{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+.hstatus .dot{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);}
+.hstatus .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--orange);
+  box-shadow:0 0 10px var(--orange);animation:blink 1.6s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.htime{font-family:'Orbitron',monospace;font-size:13px;color:var(--orange2);letter-spacing:2px;}
+
+/* ── TICKER ── */
+.ticker{position:relative;overflow:hidden;height:40px;margin-bottom:14px;
+  border:1px solid var(--line);border-radius:8px;background:rgba(10,4,6,0.9);display:flex;align-items:center;}
+.ticker-label{flex:none;padding:0 16px;font-family:'Orbitron',monospace;font-size:10px;
+  letter-spacing:2px;color:var(--bg);background:var(--orange);height:100%;display:flex;align-items:center;white-space:nowrap;}
+.ticker-mask{flex:1;overflow:hidden;position:relative;}
+.ticker-mask::after{content:"";position:absolute;right:0;top:0;bottom:0;width:60px;
+  background:linear-gradient(270deg,rgba(10,4,6,0.9),transparent);z-index:2;}
+.ticker-track{display:flex;gap:48px;white-space:nowrap;animation:tick 38s linear infinite;}
+.ticker-track:hover{animation-play-state:paused;}
+.ticker-item{font-size:13px;letter-spacing:0.5px;color:var(--orange2);display:flex;align-items:center;gap:10px;}
+.ticker-item::before{content:"▸";color:var(--orange);}
+.ticker-item b{color:#fff;font-family:'Orbitron',monospace;font-size:10px;letter-spacing:1px;}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ── HERO CANVAS ── */
+.hero-wrap{
+  position:relative;overflow:hidden;border:1px solid var(--line);border-radius:16px;
+  background:rgba(12,5,8,0.6);margin-bottom:14px;height:380px;
+}
+#heroCanvas{position:absolute;inset:0;width:100%;height:100%;}
+.hero-overlay{
+  position:absolute;inset:0;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding-bottom:48px;pointer-events:none;
+}
+.hero-overlay h1{font-family:'Orbitron',monospace;font-weight:900;
+  font-size:clamp(22px,4vw,48px);color:#fff;letter-spacing:3px;
+  text-shadow:0 0 40px rgba(238,118,36,0.5);text-align:center;}
+.hero-overlay h2{font-family:'Orbitron',monospace;font-weight:700;
+  font-size:clamp(10px,1.4vw,14px);color:var(--orange);
+  letter-spacing:4px;text-transform:uppercase;margin-top:8px;text-align:center;}
+.hero-overlay .tagline{font-style:italic;color:rgba(244,231,234,0.6);
+  font-size:14px;margin-top:8px;letter-spacing:1px;text-align:center;}
+.hero-overlay .desc{color:rgba(199,166,173,0.8);font-size:13px;
+  line-height:1.6;max-width:600px;margin:10px auto 0;text-align:center;padding:0 20px;}
+.hero-facts{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px;}
+.hero-facts .f{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
+  border:1px solid rgba(120,47,64,0.5);background:rgba(120,47,64,0.18);
+  font-size:12px;letter-spacing:1px;}
+.hero-facts .f b{font-family:'Orbitron',monospace;font-size:10px;color:var(--orange);}
+.hero-facts .f .fd{width:6px;height:6px;border-radius:50%;background:var(--orange);
+  box-shadow:0 0 8px var(--orange);}
+.hero-status{position:absolute;bottom:0;left:0;right:0;z-index:3;
+  display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap;
+  padding:6px 18px;border-top:1px solid rgba(120,47,64,0.4);background:rgba(10,4,6,0.75);
+  font-family:'Orbitron',monospace;}
+.hs-item{display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:2px;color:rgba(238,118,36,0.8);}
+.hs-dot{width:6px;height:6px;border-radius:50%;animation:blink 1.4s ease-in-out infinite;}
+.hs-dot.o{background:var(--orange);box-shadow:0 0 8px var(--orange);}
+.hs-dot.r{background:#9a4357;box-shadow:0 0 8px #9a4357;animation-delay:0.5s;}
+.hs-dot.g{background:#2ecc71;box-shadow:0 0 8px #2ecc71;animation-delay:1s;}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:1fr 56px 1fr;gap:0;align-items:start;}
+.divider{display:flex;flex-direction:column;align-items:center;padding-top:0;}
+.div-line{width:1.5px;height:700px;background:linear-gradient(180deg,var(--orange),rgba(238,118,36,0.05));
+  box-shadow:0 0 12px rgba(238,118,36,0.4);}
+.div-gear{animation:spin 10s linear infinite;}
+.div-gear2{animation:spin 7s linear infinite reverse;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── PANEL ── */
+.panel{border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);backdrop-filter:blur(10px);overflow:hidden;
+  display:flex;flex-direction:column;min-height:0;}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;
+  padding:15px 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(120,47,64,0.2),transparent);}
+.ptitle{font-family:'Orbitron',monospace;font-weight:700;font-size:13px;
+  color:var(--orange);letter-spacing:2px;text-transform:uppercase;}
+.pcount{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:2px;color:var(--mute);}
+.psub{font-size:11px;letter-spacing:1.5px;color:var(--mute);text-transform:uppercase;margin-top:2px;}
+
+/* ── SEARCH ── */
+.search-bar{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(120,47,64,0.25);}
+.search-bar input{flex:1;padding:9px 14px;border-radius:8px;
+  background:rgba(10,4,6,0.8);border:1px solid var(--line);
+  color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;outline:none;
+  transition:border-color 0.18s,box-shadow 0.18s;}
+.search-bar input::placeholder{color:var(--mute);}
+.search-bar input:focus{border-color:var(--orange);box-shadow:0 0 16px rgba(238,118,36,0.25);}
+.filter-sel{padding:9px 12px;border-radius:8px;background:rgba(10,4,6,0.8);
+  border:1px solid var(--line);color:var(--text);font-family:'Rajdhani',sans-serif;
+  font-size:13px;outline:none;cursor:pointer;}
+.filter-sel:focus{border-color:var(--orange);}
+
+/* ── FEED ── */
+.feed{padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
+.feed::-webkit-scrollbar{width:6px;}
+.feed::-webkit-scrollbar-thumb{background:var(--garnet);border-radius:4px;}
+.feed::-webkit-scrollbar-track{background:transparent;}
+
+/* ── CARD ── */
+.card{position:relative;flex:none;border:1px solid var(--line);border-radius:11px;
+  background:linear-gradient(135deg,rgba(40,14,20,0.85),rgba(20,7,12,0.85));
+  padding:16px;cursor:pointer;overflow:hidden;
+  transition:transform 0.2s ease,border-color 0.2s,box-shadow 0.2s;}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--orange);border-radius:3px 0 0 3px;opacity:0;transition:opacity 0.2s;}
+.card:hover{transform:translateY(-3px) translateX(2px);border-color:var(--orange);
+  box-shadow:0 8px 28px rgba(0,0,0,0.5),0 0 20px rgba(238,118,36,0.2);}
+.card:hover::before{opacity:1;}
+.card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;}
+.tag{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;
+  padding:3px 10px;border-radius:999px;background:var(--garnet);color:#fff;border:1px solid var(--garnet2);}
+.badge-new{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:1px;
+  padding:3px 9px;border-radius:999px;background:var(--orange);color:var(--bg);
+  animation:pulse-badge 1.8s ease-in-out infinite;}
+@keyframes pulse-badge{0%,100%{box-shadow:0 0 0 0 rgba(238,118,36,0.6)}50%{box-shadow:0 0 0 6px rgba(238,118,36,0)}}
+.card-date{font-size:12px;letter-spacing:1px;color:var(--mute);}
+.card-id-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.card-id{width:42px;height:42px;flex:none;border-radius:9px;display:grid;place-items:center;
+  font-family:'Orbitron',monospace;font-weight:900;font-size:10px;color:var(--orange);text-align:center;line-height:1.1;
+  border:1px solid var(--line);background:rgba(238,118,36,0.07);}
+.card h3{font-family:'Orbitron',monospace;font-weight:700;font-size:13px;line-height:1.3;
+  margin:0 0 7px;color:#fff;letter-spacing:0.5px;}
+.card p{margin:0 0 12px;font-size:13px;color:var(--dim);line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.read-btn{display:inline-flex;align-items:center;gap:8px;cursor:pointer;border:none;
+  font-family:'Orbitron',monospace;font-weight:700;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--orange);padding:8px 14px;border-radius:7px;
+  background:rgba(238,118,36,0.08);border:1px solid rgba(238,118,36,0.4);transition:all 0.16s;}
+.read-btn:hover{color:#fff;background:var(--orange);box-shadow:0 0 18px rgba(238,118,36,0.5);}
+.read-btn .arr{transition:transform 0.16s;}
+.read-btn:hover .arr{transform:translateX(4px);}
+.empty-state{padding:32px;text-align:center;color:var(--mute);font-family:'Orbitron',monospace;font-size:11px;letter-spacing:2px;}
+
+/* ── NAVIGATOR ── */
+.nav-list{padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;}
+.nav-list::-webkit-scrollbar{width:6px;}
+.nav-list::-webkit-scrollbar-thumb{background:var(--garnet);border-radius:4px;}
+.nav-list::-webkit-scrollbar-track{background:transparent;}
+.tile{flex:none;border:1px solid var(--line);border-radius:11px;overflow:hidden;
+  background:linear-gradient(135deg,rgba(40,14,20,0.75),rgba(20,7,12,0.75));
+  transition:border-color 0.2s,box-shadow 0.2s;}
+.tile:hover,.tile.open{border-color:var(--orange);box-shadow:0 0 20px rgba(238,118,36,0.2);}
+.tile-btn{display:flex;align-items:center;gap:12px;width:100%;cursor:pointer;text-align:left;
+  padding:13px 15px;background:transparent;border:none;color:var(--text);transition:background 0.18s;}
+.tile-btn:hover{background:rgba(238,118,36,0.07);}
+.tile.open .tile-btn{background:linear-gradient(90deg,var(--garnet),rgba(120,47,64,0.55));}
+.tile-icon{width:38px;height:38px;flex:none;border-radius:9px;display:grid;place-items:center;
+  font-size:20px;border:1px solid var(--line);background:rgba(238,118,36,0.07);transition:all 0.2s;}
+.tile.open .tile-icon{background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.35);}
+.tile-text{flex:1;min-width:0;}
+.tile-text b{font-family:'Orbitron',monospace;font-weight:700;font-size:12px;letter-spacing:0.5px;display:block;color:#fff;}
+.tile-text span{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);}
+.tile-code{font-family:'Orbitron',monospace;font-size:9px;color:var(--mute);letter-spacing:1px;flex-shrink:0;}
+.tile-chev{color:var(--orange);font-size:18px;font-weight:bold;transition:transform 0.25s;flex-shrink:0;}
+.tile.open .tile-chev{transform:rotate(90deg);}
+.tile-body{max-height:0;overflow:hidden;transition:max-height 0.4s ease;}
+.tile.open .tile-body{max-height:420px;}
+.tile-inner{padding:14px 16px 16px;}
+.tile-inner p{margin:0 0 12px;font-size:13px;color:var(--dim);line-height:1.55;}
+.subs{display:flex;flex-direction:column;gap:7px;margin:0 0 12px;}
+.sub-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;
+  text-decoration:none;border:1px solid rgba(120,47,64,0.3);background:rgba(10,4,6,0.5);
+  color:var(--dim);font-size:13px;letter-spacing:0.4px;transition:all 0.16s;cursor:pointer;}
+.sub-link:hover{border-color:var(--orange);color:#fff;background:rgba(238,118,36,0.08);transform:translateX(3px);}
+.sub-link .sk{font-family:'Orbitron',monospace;font-weight:700;color:var(--orange);font-size:10px;letter-spacing:1px;}
+.goto-btn{display:inline-flex;align-items:center;gap:9px;cursor:pointer;text-decoration:none;
+  font-family:'Orbitron',monospace;font-weight:700;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:#fff;padding:9px 16px;border-radius:8px;background:var(--orange);
+  border:1px solid var(--orange);transition:all 0.16s;box-shadow:0 0 16px rgba(238,118,36,0.35);}
+.goto-btn:hover{background:var(--orange2);transform:translateY(-2px);}
+.goto-btn .arr{transition:transform 0.16s;}
+.goto-btn:hover .arr{transform:translateX(5px);}
+
+/* ── FOOTER ── */
+footer{position:relative;z-index:2;margin-top:20px;border-top:1px solid var(--line);
+  padding:22px 24px 28px;text-align:center;}
+footer .fm{font-family:'Orbitron',monospace;font-weight:700;font-size:12px;letter-spacing:1px;color:#fff;}
+footer .fm span{color:var(--orange);}
+footer .ft{font-style:italic;color:var(--dim);font-size:13px;margin-top:6px;}
+footer .fi{display:flex;justify-content:center;gap:10px;margin-top:12px;}
+footer .fi a{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;
+  border:1px solid var(--line);background:rgba(238,118,36,0.06);color:var(--orange);
+  font-size:16px;text-decoration:none;transition:all 0.16s;}
+footer .fi a:hover{border-color:var(--orange);background:rgba(238,118,36,0.15);transform:translateY(-2px);}
+
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr;align-items:start;}
+  .divider{display:none;}
+  .feed{flex:none;}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="scan"></div>
+
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="hlogo">
+    <svg viewBox="0 0 44 44" fill="none">
+      <circle cx="22" cy="22" r="20" stroke="#782F40" stroke-width="1.5"/>
+      <circle cx="22" cy="22" r="14" stroke="#EE7624" stroke-width="1"/>
+      <circle cx="22" cy="22" r="5" fill="#EE7624" opacity="0.3"/>
+      <circle cx="22" cy="22" r="2.5" fill="#EE7624"/>
+      <line x1="22" y1="2" x2="22" y2="8" stroke="#EE7624" stroke-width="1.5"/>
+      <line x1="22" y1="36" x2="22" y2="42" stroke="#EE7624" stroke-width="1.5"/>
+      <line x1="2" y1="22" x2="8" y2="22" stroke="#EE7624" stroke-width="1.5"/>
+      <line x1="36" y1="22" x2="42" y2="22" stroke="#EE7624" stroke-width="1.5"/>
+      <line x1="7" y1="7" x2="11" y2="11" stroke="#782F40" stroke-width="1"/>
+      <line x1="37" y1="7" x2="33" y2="11" stroke="#782F40" stroke-width="1"/>
+      <line x1="7" y1="37" x2="11" y2="33" stroke="#782F40" stroke-width="1"/>
+      <line x1="37" y1="37" x2="33" y2="33" stroke="#782F40" stroke-width="1"/>
+    </svg>
+    <div>
+      <div class="ht">MAE NAVIGATOR</div>
+      <div class="hs">FAMU-FSU College of Engineering</div>
+    </div>
+  </div>
+  <div class="hstatus">
+    <div class="dot">MISSION CONTROL // ONLINE</div>
+    <div class="htime" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- TICKER -->
+<div class="ticker">
+  <div class="ticker-label">◢ LIVE FEED</div>
+  <div class="ticker-mask">
+    <div class="ticker-track">
+      <span class="ticker-item"><b>NEW:</b> Spring 2026 MAE Newsletter Now Live</span>
+      <span class="ticker-item"><b>RESEARCH:</b> FCAAP Mach 6 Wind Tunnel Goes Online</span>
+      <span class="ticker-item"><b>REU:</b> Summer 2026 Applications Open — Apply Now</span>
+      <span class="ticker-item"><b>FACULTY:</b> 3 New Tenure-Track Positions Announced</span>
+      <span class="ticker-item"><b>CISCOR:</b> Bipedal Robotics Lab Expansion Complete</span>
+      <span class="ticker-item"><b>AME:</b> Additive Manufacturing Wing Opens Fall 2026</span>
+      <span class="ticker-item"><b>NEW:</b> Spring 2026 MAE Newsletter Now Live</span>
+      <span class="ticker-item"><b>RESEARCH:</b> FCAAP Mach 6 Wind Tunnel Goes Online</span>
+      <span class="ticker-item"><b>REU:</b> Summer 2026 Applications Open — Apply Now</span>
+      <span class="ticker-item"><b>FACULTY:</b> 3 New Tenure-Track Positions Announced</span>
+      <span class="ticker-item"><b>CISCOR:</b> Bipedal Robotics Lab Expansion Complete</span>
+      <span class="ticker-item"><b>AME:</b> Additive Manufacturing Wing Opens Fall 2026</span>
+    </div>
+  </div>
+</div>
+
+<!-- HERO CANVAS -->
+<div class="hero-wrap hud">
+  <canvas id="heroCanvas"></canvas>
+  <div class="hero-overlay">
+    <h1>MAE NAVIGATOR</h1>
+    <h2>Mechanical &amp; Aerospace Engineering — FAMU-FSU College of Engineering</h2>
+    <p class="tagline">"One college, two universities, unlimited opportunity."</p>
+    <p class="desc">The MAE Department spans propulsion, robotics, advanced manufacturing, and aerospace systems — serving undergraduate, graduate, and research communities.</p>
+    <div class="hero-facts">
+      <div class="f"><div class="fd"></div><b>JOINT PROGRAM</b>FAMU + FSU</div>
+      <div class="f"><div class="fd"></div><b>TALLAHASSEE, FL</b>2003 Levy Ave</div>
+      <div class="f"><div class="fd"></div><b>6 RESEARCH AREAS</b>Active Programs</div>
+    </div>
+  </div>
+  <div class="hero-status">
+    <div class="hs-item"><div class="hs-dot o"></div>PROPULSION ONLINE</div>
+    <div class="hs-item"><div class="hs-dot r"></div>ROBOTICS ACTIVE</div>
+    <div class="hs-item"><div class="hs-dot g"></div>MANUFACTURING READY</div>
+    <div class="hs-item" id="heroTime" style="color:rgba(238,118,36,0.9);font-family:'Orbitron',monospace;font-size:9px;letter-spacing:2px;">--:--:--</div>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+  <!-- LEFT: NEWSLETTERS -->
+  <div class="panel hud">
+    <div class="panel-hd">
+      <div>
+        <div class="ptitle">⚙ PUBLISHED INFORMATION</div>
+        <div class="psub">MAE Department Archives</div>
+      </div>
+      <div class="pcount" id="issueCount">6 ISSUES</div>
+    </div>
+    <div class="search-bar">
+      <input id="searchInput" type="text" placeholder="Search newsletters..." oninput="filterCards()"/>
+      <select class="filter-sel" id="filterSel" onchange="filterCards()">
+        <option value="all">All Categories</option>
+        <option value="Research">Research</option>
+        <option value="Graduate">Graduate</option>
+        <option value="General">General</option>
+        <option value="Bulletin">Bulletin</option>
+      </select>
+    </div>
+    <div class="feed" id="feed"></div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider">
+    <svg class="div-gear" width="44" height="44" viewBox="-22 -22 44 44">
+      <circle r="16" fill="none" stroke="#782F40" stroke-width="1.2"/>
+      <circle r="10" fill="rgba(120,47,64,0.3)" stroke="#EE7624" stroke-width="0.8"/>
+      <circle r="4" fill="#EE7624" opacity="0.4"/>
+      <rect x="-2" y="-22" width="4" height="7" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.5"/>
+      <rect x="-2" y="-22" width="4" height="7" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.5" transform="rotate(60)"/>
+      <rect x="-2" y="-22" width="4" height="7" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.5" transform="rotate(120)"/>
+      <rect x="-2" y="-22" width="4" height="7" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.5" transform="rotate(180)"/>
+      <rect x="-2" y="-22" width="4" height="7" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.5" transform="rotate(240)"/>
+      <rect x="-2" y="-22" width="4" height="7" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.5" transform="rotate(300)"/>
+    </svg>
+    <div class="div-line"></div>
+    <svg class="div-gear2" width="30" height="30" viewBox="-15 -15 30 30">
+      <circle r="11" fill="none" stroke="#782F40" stroke-width="1"/>
+      <circle r="7" fill="rgba(120,47,64,0.2)" stroke="#EE7624" stroke-width="0.6"/>
+      <circle r="3" fill="#EE7624" opacity="0.3"/>
+      <rect x="-1.5" y="-15" width="3" height="5" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.4"/>
+      <rect x="-1.5" y="-15" width="3" height="5" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.4" transform="rotate(72)"/>
+      <rect x="-1.5" y="-15" width="3" height="5" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.4" transform="rotate(144)"/>
+      <rect x="-1.5" y="-15" width="3" height="5" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.4" transform="rotate(216)"/>
+      <rect x="-1.5" y="-15" width="3" height="5" rx="1" fill="#782F40" stroke="#EE7624" stroke-width="0.4" transform="rotate(288)"/>
+    </svg>
+  </div>
+
+  <!-- RIGHT: NAVIGATOR -->
+  <div class="panel hud">
+    <div class="panel-hd">
+      <div>
+        <div class="ptitle">◎ Where Do You Want To Go?</div>
+        <div class="psub">Select Your Area of Interest</div>
+      </div>
+      <div class="pcount">6 DESTINATIONS</div>
+    </div>
+    <div class="nav-list" id="navList"></div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="fm"><span>FAMU-FSU</span> College of Engineering &nbsp;|&nbsp; MAE Department &nbsp;|&nbsp; Tallahassee, FL 32310</div>
+  <div class="ft">"One college, two universities, unlimited opportunity."</div>
+  <div class="fi">
+    <a href="/cdn-cgi/l/email-protection#2b464a4e6b4e454c054d4a465e054d585e054e4f5e" title="Email">✉</a>
+    <a href="https://mae.fsu.edu" title="Website" target="_blank">⊕</a>
+    <a href="tel:+18504102200" title="Phone">☏</a>
+  </div>
+</footer>
+
+</div><!-- end wrap -->
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+/* ═══════════════ DATA ═══════════════ */
+const newsletters = [
+  {id:"NL-07",tag:"General",date:"May 12, 2026",isNew:true,title:"Spring 2026 MAE Newsletter",desc:"Department highlights, faculty spotlights, student achievements, and upcoming summer program announcements."},
+  {id:"NL-06",tag:"Research",date:"Apr 3, 2026",isNew:true,title:"FCAAP Research Spotlight — Q1 2026",desc:"Mach 6 wind tunnel operational update, hypersonics program expansion, and ONR grant awards."},
+  {id:"NL-04",tag:"Bulletin",date:"Dec 12, 2025",isNew:false,title:"Winter 2025 Bulletin",desc:"Senior capstone showcase, ASME competition wins, and the new additive manufacturing wing opens."},
+  {id:"NL-03",tag:"Research",date:"Oct 28, 2025",isNew:false,title:"CISCOR / Robotics Issue",desc:"Bipedal locomotion lab results, surgical robotics partnership, and grad student awards."},
+  {id:"NL-02",tag:"Graduate",date:"Aug 18, 2025",isNew:false,title:"Fall 2025 Welcome",desc:"Graduate orientation guide, new course offerings, RA/TA appointment process overview."},
+  {id:"NL-01",tag:"Research",date:"May 5, 2025",isNew:false,title:"Summer 2025 Research Edition",desc:"REU program kickoff, AME lab open house recap, and faculty research funding round-up."},
+];
+
+const destinations = [
+  {code:"UG-01",icon:"🎓",label:"MAE Undergraduate Studies",sub:"Academic Programs",
+   desc:"Explore undergraduate degree paths in Mechanical and Aerospace Engineering — advising, course maps, internship resources, and graduation requirements.",subs:[]},
+  {code:"GR-02",icon:"📚",label:"MAE Graduate Studies",sub:"MS & PhD Programs",
+   desc:"Discover graduate programs, thesis research opportunities, fellowship funding, and the application process for domestic and international students.",subs:[]},
+  {code:"FAC-03",icon:"👨‍🏫",label:"MAE Faculty",sub:"Department Directory",
+   desc:"Browse our faculty directory — research interests, lab affiliations, office hours, and contact information for professors across all MAE research areas.",subs:[]},
+  {code:"RES-04",icon:"🔬",label:"MAE Research Areas",sub:"Active Research Groups",
+   desc:"MAE hosts world-class research centers spanning propulsion, robotics, and advanced manufacturing.",
+   subs:[
+     {key:"FCAAP",icon:"🚀",label:"Florida Center for Advanced Aero-Propulsion"},
+     {key:"AME",icon:"⚙️",label:"Advanced Manufacturing & Engineering"},
+     {key:"CISCOR",icon:"🤖",label:"CISCOR / Robotics Center"},
+   ]},
+  {code:"SUM-05",icon:"☀️",label:"MAE Summer Programs",sub:"Camps & Workshops",
+   desc:"Summer engineering camps, bridge programs, and professional development workshops for students at all levels — high school through graduate.",subs:[]},
+  {code:"REU-06",icon:"🧪",label:"REU — Research Experience for Undergraduates",sub:"NSF-Funded Program",
+   desc:"Spend your summer doing real aerospace and mechanical engineering research alongside MAE faculty. Applications open each spring.",subs:[]},
+];
+
+/* ═══════════════ BUILD FEED ═══════════════ */
+function buildFeed(items){
+  const f=document.getElementById('feed');
+  const cnt=document.getElementById('issueCount');
+  if(cnt)cnt.textContent=items.length+(items.length===1?' ISSUE':' ISSUES');
+  if(!items.length){f.innerHTML='<div class="empty-state">NO RESULTS FOUND</div>';return;}
+  f.innerHTML=items.map(n=>`
+    <div class="card">
+      <div class="card-top">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="tag">${n.tag.toUpperCase()}</span>
+          ${n.isNew?'<span class="badge-new">NEW</span>':''}
+        </div>
+        <span class="card-date">${n.date}</span>
+      </div>
+      <div class="card-id-row">
+        <div class="card-id">${n.id}</div>
+        <h3>${n.title}</h3>
+      </div>
+      <p>${n.desc}</p>
+      <button class="read-btn">VIEW ISSUE <span class="arr">→</span></button>
+    </div>`).join('');
+}
+function filterCards(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const cat=document.getElementById('filterSel').value;
+  const filtered=newsletters.filter(n=>{
+    const mq=!q||n.title.toLowerCase().includes(q)||n.desc.toLowerCase().includes(q)||n.tag.toLowerCase().includes(q);
+    const mc=cat==='all'||n.tag===cat;
+    return mq&&mc;
+  });
+  document.getElementById('issueCount').textContent=filtered.length+' ISSUES';
+  buildFeed(filtered);
+}
+
+/* ═══════════════ BUILD NAV ═══════════════ */
+function buildNav(){
+  document.getElementById('navList').innerHTML=destinations.map((d,i)=>`
+    <div class="tile" id="tile${i}">
+      <button class="tile-btn" onclick="toggleTile(${i})">
+        <div class="tile-icon">${d.icon}</div>
+        <div class="tile-text"><b>${d.label}</b><span>${d.sub}</span></div>
+        <span class="tile-code">${d.code}</span>
+        <span class="tile-chev">›</span>
+      </button>
+      <div class="tile-body"><div class="tile-inner">
+        <p>${d.desc}</p>
+        ${d.subs&&d.subs.length?`<div class="subs">${d.subs.map(s=>`
+          <a class="sub-link" href="#">
+            <span>${s.icon}</span>
+            <span class="sk">${s.key}</span>${s.label}
+          </a>`).join('')}</div>`:''}
+        <a href="#" class="goto-btn">Take Me There <span class="arr">→</span></a>
+      </div></div>
+    </div>`).join('');
+}
+function toggleTile(i){
+  const t=document.getElementById('tile'+i);
+  const open=t.classList.contains('open');
+  document.querySelectorAll('.tile').forEach(el=>el.classList.remove('open'));
+  if(!open)t.classList.add('open');
+}
+
+/* ═══════════════ CLOCK ═══════════════ */
+function updateClock(){
+  const s=new Date().toLocaleTimeString('en-US',{hour12:false});
+  document.getElementById('clock').textContent=s;
+  document.getElementById('heroTime').textContent=s;
+}
+setInterval(updateClock,1000);updateClock();
+
+/* ═══════════════ BG STARS ═══════════════ */
+(function(){
+  const c=document.getElementById('bgCanvas');
+  const cx=c.getContext('2d');
+  let stars=[];
+  function resize(){c.width=innerWidth;c.height=innerHeight;
+    stars=Array.from({length:140},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.2+0.2,o:Math.random()*0.4+0.1,s:(Math.random()-0.5)*0.003}));
+  }
+  resize();window.addEventListener('resize',resize);
+  function draw(){
+    cx.clearRect(0,0,c.width,c.height);
+    cx.strokeStyle='rgba(238,118,36,0.04)';cx.lineWidth=1;
+    for(let x=0;x<c.width;x+=64){cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,c.height);cx.stroke();}
+    for(let y=0;y<c.height;y+=64){cx.beginPath();cx.moveTo(0,y);cx.lineTo(c.width,y);cx.stroke();}
+    stars.forEach(s=>{
+      s.o+=s.s;if(s.o>0.6||s.o<0.05)s.s*=-1;
+      cx.beginPath();cx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(244,231,234,${s.o})`;cx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ═══════════════ HERO CANVAS — JETS + TURBINE + GEARS + ROBOTS ═══════════════ */
+(function(){
+  const canvas=document.getElementById('heroCanvas');
+  const ctx=canvas.getContext('2d');
+  let W,H,t=0;
+  const O='#EE7624',G='#782F40';
+
+  function resize(){
+    const r=canvas.parentElement.getBoundingClientRect();
+    W=canvas.width=r.width;H=canvas.height=r.height;
+  }
+  resize();window.addEventListener('resize',resize);
+
+  let ra=0;
+  const GARNET='#782F40';
+  const DEFAULTS={speed:1,glow:1,blend:0.6,density:'balanced',jets:true,robots:true,gears:true,radar:true,hud:true,turbineMode:'frame',scrim:0.72,accent:'#EE7624'};
+  window.MAE=Object.assign({},DEFAULTS,window.MAE||{});
+  const T=()=>window.MAE;
+  function hexRgb(h){h=(''+h).replace('#','');if(h.length===3)h=h.replace(/./g,c=>c+c);const n=parseInt(h,16);return[(n>>16)&255,(n>>8)&255,n&255];}
+  function oc(a){const c=hexRgb(T().accent);return`rgba(${c[0]},${c[1]},${c[2]},${a})`;}
+  const gar=a=>`rgba(120,47,64,${a})`;
+  const DENS={minimal:{jets:2,gears:2},balanced:{jets:3,gears:3},dense:{jets:5,gears:4}};
+
+  /* ── realistic turbofan engine (front view) ── */
+  function drawTurbofan(cx,cy,r,angle,alpha){
+    const g=T().glow;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);
+    // glow halo
+    const hg=ctx.createRadialGradient(0,0,r*0.2,0,0,r*1.15);
+    hg.addColorStop(0,oc(0.10*g));hg.addColorStop(1,oc(0));
+    ctx.fillStyle=hg;ctx.beginPath();ctx.arc(0,0,r*1.15,0,7);ctx.fill();
+    // nacelle casing
+    ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.lineWidth=Math.max(2,r*0.07);ctx.strokeStyle=gar(0.9);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,r*0.95,0,7);ctx.lineWidth=1.4;ctx.strokeStyle=oc(0.55);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,r*0.87,0,7);ctx.lineWidth=1;ctx.strokeStyle=gar(0.55);ctx.stroke();
+    // fan housing fill
+    ctx.beginPath();ctx.arc(0,0,r*0.85,0,7);ctx.fillStyle='rgba(8,3,5,0.6)';ctx.fill();
+    // outlet guide vanes (static)
+    ctx.strokeStyle=gar(0.4);ctx.lineWidth=1;
+    for(let i=0;i<16;i++){const a=(i/16)*Math.PI*2;ctx.beginPath();ctx.moveTo(Math.cos(a)*r*0.85,Math.sin(a)*r*0.85);ctx.lineTo(Math.cos(a)*r*0.93,Math.sin(a)*r*0.93);ctx.stroke();}
+    // fan blades
+    ctx.save();ctx.rotate(angle);
+    const N=28;
+    for(let i=0;i<N;i++){
+      ctx.rotate((Math.PI*2)/N);
+      ctx.beginPath();
+      ctx.moveTo(r*0.17,-r*0.015);
+      ctx.quadraticCurveTo(r*0.5,r*0.02,r*0.83,r*0.075);
+      ctx.lineTo(r*0.83,r*0.02);
+      ctx.quadraticCurveTo(r*0.5,-r*0.03,r*0.17,-r*0.05);
+      ctx.closePath();
+      const bg=ctx.createLinearGradient(r*0.17,0,r*0.83,0);
+      bg.addColorStop(0,gar(0.10));bg.addColorStop(1,oc(0.18));
+      ctx.fillStyle=bg;ctx.fill();
+      ctx.strokeStyle=oc(0.22);ctx.lineWidth=0.5;ctx.stroke();
+    }
+    ctx.restore();
+    // spinner + painted spiral
+    ctx.save();ctx.rotate(angle);
+    ctx.beginPath();ctx.arc(0,0,r*0.17,0,7);ctx.fillStyle='rgba(15,6,9,0.97)';ctx.fill();
+    ctx.strokeStyle=oc(0.85);ctx.lineWidth=1.4;ctx.shadowColor=oc(0.6*g);ctx.shadowBlur=8*g;ctx.stroke();ctx.shadowBlur=0;
+    ctx.beginPath();let first=true;
+    for(let a=0;a<Math.PI*2.3;a+=0.18){const rr=r*0.17*(a/(Math.PI*2.3));const px=Math.cos(a)*rr,py=Math.sin(a)*rr;first?(ctx.moveTo(px,py),first=false):ctx.lineTo(px,py);}
+    ctx.strokeStyle=oc(0.92);ctx.lineWidth=1.5;ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /* ── industrial gear ── */
+  function drawGear(cx,cy,r,teeth,angle,alpha,col){
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);ctx.rotate(angle);
+    const tw=(Math.PI*2/teeth)*0.42,th=r*0.26;
+    ctx.beginPath();
+    for(let i=0;i<teeth;i++){
+      const a=(Math.PI*2/teeth)*i;
+      ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+      ctx.lineTo(Math.cos(a-tw)*(r+th),Math.sin(a-tw)*(r+th));
+      ctx.lineTo(Math.cos(a+tw)*(r+th),Math.sin(a+tw)*(r+th));
+      ctx.lineTo(Math.cos(a+Math.PI*2/teeth)*r,Math.sin(a+Math.PI*2/teeth)*r);
+    }
+    ctx.closePath();ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.stroke();ctx.fillStyle='rgba(10,4,6,0.55)';ctx.fill();
+    ctx.beginPath();ctx.arc(0,0,r*0.62,0,7);ctx.strokeStyle=col;ctx.lineWidth=0.9;ctx.stroke();
+    // spokes
+    for(let i=0;i<5;i++){const a=(i/5)*Math.PI*2;ctx.beginPath();ctx.moveTo(Math.cos(a)*r*0.22,Math.sin(a)*r*0.22);ctx.lineTo(Math.cos(a)*r*0.6,Math.sin(a)*r*0.6);ctx.lineWidth=r*0.06;ctx.strokeStyle=col;ctx.stroke();}
+    ctx.beginPath();ctx.arc(0,0,r*0.2,0,7);ctx.strokeStyle=col;ctx.lineWidth=1.1;ctx.stroke();ctx.fillStyle='rgba(10,4,6,0.6)';ctx.fill();
+    ctx.restore();
+  }
+
+  /* ── realistic swept-wing fighter (planform) ── */
+  function drawJet(x,y,scale,angle,alpha,burnAmt){
+    const g=T().glow;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);
+    const burn=burnAmt*(0.65+0.35*Math.sin(t*9+x*0.05));
+    // afterburner plume
+    const tg=ctx.createLinearGradient(-22,0,-96,0);
+    tg.addColorStop(0,oc(0.55*burn*g));tg.addColorStop(0.45,oc(0.16*burn));tg.addColorStop(1,oc(0));
+    ctx.fillStyle=tg;ctx.beginPath();ctx.moveTo(-20,-3.4);ctx.lineTo(-96,-1.1);ctx.lineTo(-96,1.1);ctx.lineTo(-20,3.4);ctx.closePath();ctx.fill();
+    // airframe
+    ctx.beginPath();
+    ctx.moveTo(44,0);ctx.lineTo(27,2.4);ctx.lineTo(17,3.4);ctx.lineTo(13,8.5);
+    ctx.lineTo(-2,12);ctx.lineTo(-13,30);ctx.lineTo(-20,30);ctx.lineTo(-10,11);
+    ctx.lineTo(-12,8);ctx.lineTo(-15,17);ctx.lineTo(-22,17);ctx.lineTo(-20,6.5);
+    ctx.lineTo(-23,5);ctx.lineTo(-23,0);
+    ctx.lineTo(-23,-5);ctx.lineTo(-20,-6.5);ctx.lineTo(-22,-17);ctx.lineTo(-15,-17);ctx.lineTo(-12,-8);
+    ctx.lineTo(-10,-11);ctx.lineTo(-20,-30);ctx.lineTo(-13,-30);ctx.lineTo(-2,-12);
+    ctx.lineTo(13,-8.5);ctx.lineTo(17,-3.4);ctx.lineTo(27,-2.4);ctx.closePath();
+    const bg=ctx.createLinearGradient(44,0,-30,0);
+    bg.addColorStop(0,'rgba(36,14,19,0.94)');bg.addColorStop(1,'rgba(64,26,34,0.94)');
+    ctx.fillStyle=bg;ctx.fill();
+    ctx.lineWidth=1;ctx.strokeStyle=oc(0.85);ctx.shadowColor=oc(0.45*g);ctx.shadowBlur=6*g;ctx.stroke();ctx.shadowBlur=0;
+    // twin canted tails
+    [1,-1].forEach(s=>{ctx.beginPath();ctx.moveTo(-7,3.4*s);ctx.lineTo(-16,9*s);ctx.lineTo(-20,9*s);ctx.lineTo(-13,3*s);ctx.closePath();ctx.fillStyle=gar(0.6);ctx.fill();ctx.strokeStyle=oc(0.5);ctx.lineWidth=0.7;ctx.stroke();});
+    // canopy + spine
+    ctx.beginPath();ctx.ellipse(19,0,5.5,2.5,0,0,7);ctx.fillStyle=oc(0.42);ctx.fill();
+    ctx.beginPath();ctx.moveTo(40,0);ctx.lineTo(-20,0);ctx.strokeStyle=oc(0.28);ctx.lineWidth=0.6;ctx.stroke();
+    // nozzles
+    [-2.6,2.6].forEach(ny=>{ctx.beginPath();ctx.arc(-21,ny,1.9,0,7);ctx.fillStyle=oc(0.95*burn);ctx.shadowColor=oc(burn*g);ctx.shadowBlur=7*g;ctx.fill();ctx.shadowBlur=0;});
+    ctx.restore();
+  }
+
+  /* ── articulated industrial robot welding arm ── */
+  function drawArm(x,y,scale,alpha,phase){
+    const g=T().glow;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(scale,scale);
+    const joint=(jx,jy,r)=>{ctx.beginPath();ctx.arc(jx,jy,r,0,7);ctx.fillStyle=gar(0.65);ctx.fill();ctx.strokeStyle=oc(0.8);ctx.lineWidth=1.2;ctx.stroke();ctx.beginPath();ctx.arc(jx,jy,r*0.4,0,7);ctx.fillStyle=oc(0.5);ctx.fill();};
+    const seg=(x1,y1,x2,y2,w)=>{const an=Math.atan2(y2-y1,x2-x1),L=Math.hypot(x2-x1,y2-y1);ctx.save();ctx.translate(x1,y1);ctx.rotate(an);ctx.beginPath();ctx.moveTo(0,-w/2);ctx.lineTo(L,-w*0.34);ctx.lineTo(L,w*0.34);ctx.lineTo(0,w/2);ctx.closePath();const lg=ctx.createLinearGradient(0,-w,0,w);lg.addColorStop(0,'rgba(74,30,40,0.94)');lg.addColorStop(1,'rgba(26,10,15,0.94)');ctx.fillStyle=lg;ctx.fill();ctx.strokeStyle=oc(0.75);ctx.lineWidth=1.1;ctx.stroke();ctx.restore();};
+    // base
+    ctx.beginPath();ctx.moveTo(-28,0);ctx.lineTo(28,0);ctx.lineTo(19,-15);ctx.lineTo(-19,-15);ctx.closePath();
+    ctx.fillStyle='rgba(30,12,16,0.92)';ctx.fill();ctx.strokeStyle=oc(0.7);ctx.lineWidth=1.4;ctx.stroke();
+    ctx.beginPath();ctx.rect(-13,-27,26,14);ctx.fillStyle=gar(0.45);ctx.fill();ctx.strokeStyle=oc(0.6);ctx.lineWidth=1.1;ctx.stroke();
+    const sx=0,sy=-27;joint(sx,sy,7);
+    const a1=-1.15+Math.sin(phase)*0.22;
+    const ux=sx+Math.cos(a1)*48,uy=sy+Math.sin(a1)*48;seg(sx,sy,ux,uy,9);joint(ux,uy,6);
+    const a2=a1+1.25+Math.sin(phase*1.3)*0.3;
+    const fx=ux+Math.cos(a2)*40,fy=uy+Math.sin(a2)*40;seg(ux,uy,fx,fy,7);joint(fx,fy,5);
+    const a3=a2+0.55+Math.sin(phase*2)*0.22;
+    const wx=fx+Math.cos(a3)*17,wy=fy+Math.sin(a3)*17;seg(fx,fy,wx,wy,4.2);
+    // weld torch spark
+    const sp=Math.max(0,Math.sin(phase*3));
+    if(sp>0.55){ctx.beginPath();ctx.arc(wx,wy,2.5+sp*3,0,7);ctx.fillStyle=oc(0.95*sp);ctx.shadowColor=oc(sp*g);ctx.shadowBlur=14*g;ctx.fill();ctx.shadowBlur=0;
+      for(let i=0;i<5;i++){const sa=Math.random()*Math.PI*2,sl=4+Math.random()*9;ctx.beginPath();ctx.moveTo(wx,wy);ctx.lineTo(wx+Math.cos(sa)*sl,wy+Math.sin(sa)*sl);ctx.strokeStyle=oc(0.7*sp);ctx.lineWidth=0.6;ctx.stroke();}}
+    ctx.restore();
+  }
+
+  /* ── jet flight paths ── */
+  class JetPath{
+    constructor(fromLeft,yFrac,delay,scale){this.fromLeft=fromLeft;this.yFrac=yFrac;this.delay=delay;this.scale=scale;this.period=5+Math.random()*3;}
+    getState(tt){
+      const local=((tt+this.delay)%this.period)/this.period;
+      const x=this.fromLeft?-90+(W+180)*local:W+90-(W+180)*local;
+      const angle=this.fromLeft?0:Math.PI;
+      const alpha=Math.min(1,Math.min(local*8,(1-local)*8))*0.9;
+      return{x,y:H*this.yFrac,angle,alpha};
+    }
+  }
+  const jetPaths=[
+    new JetPath(true,0.18,0,0.78),
+    new JetPath(false,0.30,1.8,0.6),
+    new JetPath(true,0.40,2.6,0.66),
+    new JetPath(false,0.24,0.9,0.5),
+    new JetPath(true,0.36,4.2,0.46),
+  ];
+
+  /* ── HUD: aerospace engineering telemetry overlay ── */
+  function hudTxt(s,x,y,size,col,align){
+    ctx.font=size+'px ui-monospace,"SF Mono","Courier New",monospace';
+    ctx.fillStyle=col;ctx.textAlign=align||'left';ctx.textBaseline='alphabetic';
+    ctx.fillText(s,x,y);
+  }
+  function hudFrame(x,y,w,h,label){
+    ctx.fillStyle='rgba(10,4,6,0.34)';ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle=oc(0.28);ctx.lineWidth=1;ctx.strokeRect(x+0.5,y+0.5,w,h);
+    ctx.strokeStyle=oc(0.75);ctx.lineWidth=1.4;const k=7;
+    [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(c=>{
+      ctx.beginPath();ctx.moveTo(c[0],c[1]+c[3]*k);ctx.lineTo(c[0],c[1]);ctx.lineTo(c[0]+c[2]*k,c[1]);ctx.stroke();});
+    ctx.fillStyle=oc(0.16);ctx.fillRect(x,y,w,13);
+    hudTxt(label,x+6,y+9.6,8,oc(0.92));
+  }
+  function jetReticle(x,y,alpha,idx){
+    const r=20,k=6;ctx.save();ctx.globalAlpha=Math.min(1,alpha);
+    ctx.strokeStyle=oc(0.85);ctx.lineWidth=1;
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(c=>{ctx.beginPath();
+      ctx.moveTo(x+c[0]*r,y+c[1]*r-c[1]*k);ctx.lineTo(x+c[0]*r,y+c[1]*r);ctx.lineTo(x+c[0]*r-c[0]*k,y+c[1]*r);ctx.stroke();});
+    ctx.strokeStyle=oc(0.4);ctx.beginPath();ctx.moveTo(x-r+3,y);ctx.lineTo(x-r+8,y);ctx.moveTo(x+r-3,y);ctx.lineTo(x+r-8,y);ctx.stroke();
+    hudTxt('TGT-'+String(idx+1).padStart(2,'0'),x+r+5,y-3,7.5,oc(0.8));
+    hudTxt('RNG '+(4+Math.round((1-y/H)*46))+'km',x+r+5,y+6,7.5,oc(0.5));
+    ctx.restore();
+  }
+  function drawHUD(){
+    ctx.save();
+    const mach=(2.40+0.55*Math.sin(t*0.7)).toFixed(2);
+    const alt=(48200+Math.round(Math.sin(t*0.4)*1600)).toLocaleString();
+    const n1=(96.0+2.4*Math.sin(t*1.1)).toFixed(1);
+    const egt=(742+Math.round(Math.sin(t*0.9)*34));
+    const thr=(86+Math.round(4+4*Math.sin(t*0.8)));
+    const aoa=(3.2+1.8*Math.sin(t*0.6)).toFixed(1);
+    const gf=(1.0+Math.abs(Math.sin(t*0.5))*3.4).toFixed(1);
+    const bw=150,bh=67,by=12;
+    hudFrame(14,by,bw,bh,'\u25E4 PROPULSION \u00B7 LIVE');
+    [['MACH',mach],['ALT ft',alt],['N1 %',n1],['EGT \u00B0C',egt]].forEach((r,i)=>{
+      const ry=by+27+i*12.5;hudTxt(r[0],22,ry,9,oc(0.62));hudTxt(''+r[1],14+bw-8,ry,9.5,'rgba(244,231,234,0.92)','right');});
+    const cx=W-bw-14;
+    hudFrame(cx,by,bw,bh,'FLIGHT SYS \u25E5');
+    [['THRUST %',thr],['AoA \u00B0',aoa],['LOAD g',gf],['STATUS','NOMINAL']].forEach((r,i)=>{
+      const ry=by+27+i*12.5;hudTxt(r[0],cx+8,ry,9,oc(0.62));hudTxt(''+r[1],cx+bw-8,ry,9.5,'rgba(244,231,234,0.92)','right');});
+    if(W>880){
+      const tw2=Math.min(W*0.42,500),tcx=W/2,ty=15,step=tw2/12,hdg=(t*5)%360;
+      ctx.strokeStyle=oc(0.22);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(tcx-tw2/2,ty+9);ctx.lineTo(tcx+tw2/2,ty+9);ctx.stroke();
+      for(let dd=-6;dd<=6;dd++){
+        const deg=Math.round(hdg/10)*10+dd*10;
+        const px=tcx+(dd*10-(hdg%10))/10*step;
+        if(px<tcx-tw2/2-1||px>tcx+tw2/2+1)continue;
+        const major=((deg%30)+360)%30===0;
+        ctx.strokeStyle=oc(major?0.7:0.38);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,ty+9);ctx.lineTo(px,ty+9-(major?8:4));ctx.stroke();
+        if(major)hudTxt((((deg%360)+360)%360).toString().padStart(3,'0'),px,ty,7.5,oc(0.7),'center');
+      }
+      ctx.fillStyle=oc(0.95);ctx.beginPath();ctx.moveTo(tcx,ty+10);ctx.lineTo(tcx-4,ty+15);ctx.lineTo(tcx+4,ty+15);ctx.closePath();ctx.fill();
+    }
+    // FFT spectrum analyzer bar graph (bottom-center) — engineering test-equipment look
+    const sw=Math.min(W*0.30,380),sx0=W/2-sw/2,baseY=H*0.9,bars=24,gap=2;
+    const bwid=(sw-(bars-1)*gap)/bars,maxH=30;
+    ctx.strokeStyle=oc(0.3);ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(sx0,baseY);ctx.lineTo(sx0+sw,baseY);ctx.stroke();
+    for(let i=0;i<bars;i++){
+      const f=i/bars;
+      const env=Math.exp(-Math.pow((f-0.30)*3.0,2))*0.75+Math.exp(-Math.pow((f-0.68)*4.6,2))*0.4;
+      const jit=0.5+0.5*Math.sin(t*3+i*0.9)*Math.sin(t*1.7+i);
+      const hgt=Math.max(2,env*(0.6+0.4*jit)*maxH);
+      const bx=sx0+i*(bwid+gap);
+      const grad=ctx.createLinearGradient(0,baseY,0,baseY-hgt);
+      grad.addColorStop(0,oc(0.22));grad.addColorStop(1,oc(0.82));
+      ctx.fillStyle=grad;ctx.fillRect(bx,baseY-hgt,bwid,hgt);
+      ctx.fillStyle=oc(0.95);ctx.fillRect(bx,baseY-hgt-1.5,bwid,1.5);
+    }
+    ctx.strokeStyle=oc(0.4);ctx.lineWidth=1;
+    for(let i=0;i<=4;i++){const tx=sx0+sw*i/4;ctx.beginPath();ctx.moveTo(tx,baseY);ctx.lineTo(tx,baseY+3);ctx.stroke();}
+    hudTxt('FFT \u00B7 N\u2082 SHAFT VIBRATION  \u00B7  0\u20133.2 kHz',W/2,baseY+13,7.5,oc(0.5),'center');
+    ctx.restore();
+  }
+
+  function draw(){
+    const M=T(),spd=M.speed,bl=M.blend,d=DENS[M.density]||DENS.balanced;
+    t+=0.016*spd;ra+=0.008*spd;
+    ctx.clearRect(0,0,W,H);
+    // base sky
+    const bg=ctx.createRadialGradient(W/2,H*0.4,0,W/2,H*0.4,W*0.72);
+    bg.addColorStop(0,'rgba(34,9,16,1)');bg.addColorStop(1,'rgba(7,3,5,1)');
+    ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+    // radar sweep
+    if(M.radar){ctx.save();ctx.translate(W/2,H*0.5);ctx.rotate(ra);
+      for(let k=0;k<18;k++){const a0=-0.5+k*0.03;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,Math.min(W,H)*0.55,a0,a0+0.03);ctx.closePath();ctx.fillStyle=oc(0.05*(1-k/18));ctx.fill();}
+      ctx.restore();}
+    // gears (corners, behind)
+    if(M.gears){const gc=d.gears;const G4=[[W*0.07,H*0.76,44,10,-0.6,0.6],[W*0.93,H*0.76,44,10,0.6,0.6],[W*0.05,H*0.22,22,8,1.1,0.45],[W*0.95,H*0.22,22,8,-1.1,0.45]];
+      for(let i=0;i<gc;i++){const G=G4[i];drawGear(G[0],G[1],G[2],G[3],ra*G[4]*9,G[5],i%2?gar(0.8):oc(0.7));}}
+    // turbines
+    if(M.turbineMode==='frame'){
+      drawTurbofan(W*0.12,H*1.04,H*0.6,t*1.2,0.85);
+      drawTurbofan(W*0.88,H*1.04,H*0.6,-t*1.2,0.85);
+    }else if(M.turbineMode==='center'){
+      drawTurbofan(W/2,H*1.0,H*0.62,t*1.2,0.8);
+    }
+    // robot arms on the floor
+    if(M.robots){const s=Math.min(1,H/380)*0.95;
+      drawArm(W*0.14,H*0.99,s,0.8,t*1.2);
+      ctx.save();ctx.translate(W*0.86,H*0.99);ctx.scale(-1,1);drawArm(0,0,s,0.72,t*1.2+1.4);ctx.restore();}
+    // jets
+    if(M.jets){const jc=d.jets;for(let i=0;i<jc;i++){const j=jetPaths[i];const st=j.getState(t);if(st.alpha>0.01){drawJet(st.x,st.y,j.scale,st.angle,st.alpha,st.alpha);if(M.hud&&st.alpha>0.55&&j.scale>0.62)jetReticle(st.x,st.y,st.alpha,i);}}}
+    // engineering HUD telemetry overlay
+    if(M.hud)drawHUD();
+    // atmospheric haze (blend everything into the dark)
+    if(bl>0){const hz=ctx.createLinearGradient(0,0,0,H);
+      hz.addColorStop(0,`rgba(20,7,12,${0.18*bl})`);hz.addColorStop(0.5,`rgba(24,9,14,${0.06*bl})`);hz.addColorStop(1,`rgba(14,5,9,${0.4*bl})`);
+      ctx.fillStyle=hz;ctx.fillRect(0,0,W,H);}
+    // edge vignette
+    const vg=ctx.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,W*0.72);
+    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.5)');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+    // readability scrim behind the title text
+    const sc=M.scrim;
+    if(sc>0){const rg=ctx.createRadialGradient(W/2,H*0.45,8,W/2,H*0.45,W*0.46);
+      rg.addColorStop(0,`rgba(9,4,6,${0.86*sc})`);rg.addColorStop(0.55,`rgba(9,4,6,${0.5*sc})`);rg.addColorStop(1,'rgba(9,4,6,0)');
+      ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);}
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ═══════════════ INIT ═══════════════ */
+buildFeed(newsletters);
+buildNav();
+
+/* keep the Newsletters panel the same height as the Navigator panel */
+let baseNavListH=null;
+function syncPanelHeights(){
+  const panels=document.querySelectorAll('.layout .panel');
+  if(panels.length<2)return;
+  const left=panels[0],right=panels[1],feed=document.getElementById('feed'),nav=document.getElementById('navList');
+  if(!feed)return;
+  feed.style.maxHeight='';
+  if(nav)nav.style.maxHeight='';
+  const divider=document.querySelector('.divider'),dl=document.querySelector('.div-line');
+  if(window.matchMedia('(max-width:900px)').matches){if(dl)dl.style.height='';return;}
+  // lock the navigator list to its current height so future tiles scroll instead of growing
+  if(nav){
+    if(baseNavListH==null)baseNavListH=nav.getBoundingClientRect().height;
+    nav.style.maxHeight=baseNavListH+'px';
+  }
+  // size the newsletter feed so the left panel matches the (now-stable) navigator panel
+  const nonFeed=left.getBoundingClientRect().height-feed.getBoundingClientRect().height;
+  const target=right.getBoundingClientRect().height-nonFeed;
+  feed.style.maxHeight=Math.max(220,target)+'px';
+  // match the center divider line to the panel height
+  if(divider&&dl){
+    dl.style.height='0px';
+    const base=divider.getBoundingClientRect().height;
+    dl.style.height=Math.max(40,right.getBoundingClientRect().height-base)+'px';
+  }
+}
+requestAnimationFrame(syncPanelHeights);
+window.addEventListener('resize',()=>requestAnimationFrame(syncPanelHeights));
+window.addEventListener('load',()=>requestAnimationFrame(syncPanelHeights));
+</script>
+
+<!-- ═══ TWEAKS ═══ -->
+<div id="tweak-root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel">
+const TWEAK_DEFAULTS=/*EDITMODE-BEGIN*/{
+  "speed":1,
+  "density":"balanced",
+  "glow":1,
+  "blend":0.6,
+  "turbineMode":"frame",
+  "jets":true,
+  "robots":true,
+  "gears":true,
+  "radar":true,
+  "hud":true,
+  "scrim":0.72,
+  "accent":"#EE7624"
+}/*EDITMODE-END*/;
+
+function lighten(hex,amt){
+  let h=(''+hex).replace('#','');if(h.length===3)h=h.replace(/./g,c=>c+c);
+  const n=parseInt(h,16);let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  r=Math.round(r+(255-r)*amt);g=Math.round(g+(255-g)*amt);b=Math.round(b+(255-b)*amt);
+  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function App(){
+  const [t,setTweak]=useTweaks(TWEAK_DEFAULTS);
+  React.useEffect(()=>{
+    window.MAE=Object.assign({},t);
+    const r=document.documentElement;
+    r.style.setProperty('--orange',t.accent);
+    r.style.setProperty('--orange2',lighten(t.accent,0.35));
+  },[t]);
+  return (
+    <TweaksPanel title="Tweaks">
+      <TweakSection label="Hero Scene"/>
+      <TweakSlider label="Motion speed" value={t.speed} min={0} max={2} step={0.1} unit="x"
+                   onChange={v=>setTweak('speed',v)}/>
+      <TweakRadio label="Density" value={t.density} options={['minimal','balanced','dense']}
+                   onChange={v=>setTweak('density',v)}/>
+      <TweakSlider label="Glow" value={t.glow} min={0} max={2} step={0.1} unit="x"
+                   onChange={v=>setTweak('glow',v)}/>
+      <TweakSlider label="Atmosphere" value={t.blend} min={0} max={1} step={0.05}
+                   onChange={v=>setTweak('blend',v)}/>
+
+      <TweakSection label="Elements"/>
+      <TweakRadio label="Turbines" value={t.turbineMode} options={['frame','center','off']}
+                   onChange={v=>setTweak('turbineMode',v)}/>
+      <TweakToggle label="Fighter jets" value={t.jets} onChange={v=>setTweak('jets',v)}/>
+      <TweakToggle label="Robot arms" value={t.robots} onChange={v=>setTweak('robots',v)}/>
+      <TweakToggle label="Gears" value={t.gears} onChange={v=>setTweak('gears',v)}/>
+      <TweakToggle label="Radar sweep" value={t.radar} onChange={v=>setTweak('radar',v)}/>
+      <TweakToggle label="HUD telemetry" value={t.hud} onChange={v=>setTweak('hud',v)}/>
+
+      <TweakSection label="Readability"/>
+      <TweakSlider label="Text backdrop" value={t.scrim} min={0} max={1} step={0.05}
+                   onChange={v=>setTweak('scrim',v)}/>
+
+      <TweakSection label="Theme"/>
+      <TweakColor label="Accent" value={t.accent}
+                   options={['#EE7624','#F6A45F','#FF7A1A','#E0552B']}
+                   onChange={v=>setTweak('accent',v)}/>
+    </TweaksPanel>
+  );
+}
+ReactDOM.createRoot(document.getElementById('tweak-root')).render(<App/>);
+</script>
+</body>
+</html>
